@@ -1,30 +1,32 @@
-# Terraform Module Template
+# tf-atom-ecr-repository-policy-aws
 
 <!-- Badges: Update REPO_OWNER/REPO_NAME after creating from template -->
-[![CI](https://github.com/PlatformStackPulse/terraform-atom-molecule-module-template/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
-[![Release](https://github.com/PlatformStackPulse/terraform-atom-molecule-module-template/actions/workflows/auto-release.yml/badge.svg)](../../actions/workflows/auto-release.yml)
-[![CodeQL](https://github.com/PlatformStackPulse/terraform-atom-molecule-module-template/actions/workflows/codeql.yml/badge.svg)](../../actions/workflows/codeql.yml)
-[![Changelog](https://github.com/PlatformStackPulse/terraform-atom-molecule-module-template/actions/workflows/changelog.yml/badge.svg)](../../actions/workflows/changelog.yml)
-![Latest Release](https://img.shields.io/github/v/release/PlatformStackPulse/terraform-atom-molecule-module-template?label=latest%20release&sort=semver)
-![Terraform](https://img.shields.io/badge/terraform-%3E%3D1.6.0-blue?logo=terraform)
-![License](https://img.shields.io/github/license/PlatformStackPulse/terraform-atom-molecule-module-template)
+[![CI](https://github.com/PlatformStackPulse/tf-atom-ecr-repository-policy-aws/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+[![Release](https://github.com/PlatformStackPulse/tf-atom-ecr-repository-policy-aws/actions/workflows/auto-release.yml/badge.svg)](../../actions/workflows/auto-release.yml)
+[![CodeQL](https://github.com/PlatformStackPulse/tf-atom-ecr-repository-policy-aws/actions/workflows/codeql.yml/badge.svg)](../../actions/workflows/codeql.yml)
+[![Changelog](https://github.com/PlatformStackPulse/tf-atom-ecr-repository-policy-aws/actions/workflows/changelog.yml/badge.svg)](../../actions/workflows/changelog.yml)
+![Latest Release](https://img.shields.io/github/v/release/PlatformStackPulse/tf-atom-ecr-repository-policy-aws?label=latest%20release&sort=semver)
+![Terraform](https://img.shields.io/badge/terraform-%3E%3D1.11.3-blue?logo=terraform)
+![License](https://img.shields.io/github/license/PlatformStackPulse/tf-atom-ecr-repository-policy-aws)
 
-A production-ready template for creating Terraform modules following the **one module per repository** best practice, with built-in CI/CD, security scanning, testing, documentation generation, and publishing to public registries.
+An **atom** Terraform module for managing an AWS ECR repository policy, following the
+PlatformStackPulse **one module per repository** convention. It exposes the standard
+[tf-label](https://github.com/PlatformStackPulse/tf-label) naming/tagging context so the
+policy it manages is named and tagged consistently with the rest of a stack, and can be
+toggled on/off via the `enabled` flag for cell/molecule composition.
 
 ## Features
 
-- **One Module Per Repo** — Module lives at the root; no nested `modules/` directory
-- **Registry Publishing** — Auto-publish to Terraform Registry, Artifactory, or GitLab on release
-- **Native Terraform Testing** — `terraform test` with mock providers (no external tools)
+- **ECR Repository Policy atom** — a single-purpose module scoped to the ECR repository policy resource
+- **tf-label context** — namespace/stage/name driven `id` and standard tags via `module.this`
+- **Toggleable** — `enabled = false` short-circuits the module so it creates nothing (cell-friendly)
+- **Native Terraform Testing** — `terraform test` unit suite with a mock AWS provider (no credentials, no AWS calls)
 - **Security Scanning** — Trivy IaC scanning for HIGH/CRITICAL vulnerabilities
 - **Linting** — TFLint with AWS ruleset (preset "all")
-- **Auto Documentation** — terraform-docs generates README sections on every commit
-- **GitHub Actions CI/CD** — Workflows for the full module lifecycle
+- **Auto Documentation** — terraform-docs keeps the inputs/outputs table below in sync
+- **GitHub Actions CI/CD** — format, validate, lint, test, security on every push/PR
 - **Auto Release** — CI passes on main → auto-tag → GitHub Release created
 - **Pre-Commit Hooks** — Format, validate, lint, docs, and security on every commit
-- **Conventional Commits** — Enforced commit message format
-- **Semantic Versioning** — Automated version management and releases
-- **DevContainer** — VS Code remote development ready
 
 ## CI Pipeline
 
@@ -77,15 +79,14 @@ See [TEMPLATE_GUIDE.md](TEMPLATE_GUIDE.md) for detailed instructions.
 
 ## Usage
 
-### From GitHub
-
 ```hcl
-module "this" {
-  source = "github.com/PlatformStackPulse/terraform-aws-my-module?ref=v1.0.0"
+module "ecr_repository_policy" {
+  source = "git::https://github.com/PlatformStackPulse/tf-atom-ecr-repository-policy-aws.git?ref=v1.0.0"
 
-  name        = "my-resource"
-  environment = "dev"
-  namespace   = "myorg"
+  # tf-label naming/tagging context (drives id + tags)
+  namespace = "eg"
+  stage     = "test"
+  name      = "thing"
 
   tags = {
     Project = "example"
@@ -94,23 +95,8 @@ module "this" {
 }
 ```
 
-### From Terraform Registry
-
-```hcl
-module "this" {
-  source  = "PlatformStackPulse/my-module/aws"
-  version = "~> 1.0"
-
-  name        = "my-resource"
-  environment = "dev"
-  namespace   = "myorg"
-
-  tags = {
-    Project = "example"
-    Owner   = "platform-engineering"
-  }
-}
-```
+Set `enabled = false` to disable the module entirely (it will create no resources), which
+is the idiomatic way to compose this atom conditionally inside a cell or molecule.
 
 ## Module Structure
 
@@ -312,6 +298,31 @@ No resources.
 |------|-------------|
 | <a name="output_enabled"></a> [enabled](#output\_enabled) | Whether the module is enabled. |
 <!-- END_TF_DOCS -->
+
+## Tests
+
+Unit tests live in [`tests/unit/main_test.tftest.hcl`](tests/unit/main_test.tftest.hcl) and
+run against a **mock AWS provider** — no credentials and no real AWS calls. They assert only
+on plan-known values (the tf-label `id`, the `enabled` flag, tag pass-throughs), never on
+computed ARNs/IDs (which are unknown under a mock provider).
+
+```bash
+# Unit tests (mock provider, no AWS credentials)
+terraform init -backend=false
+terraform test -test-directory=tests/unit
+# or
+make test-unit
+```
+
+Covered runs:
+
+| Run | Command | Asserts |
+|-----|---------|---------|
+| `creates_when_enabled` | `plan` | `enabled == true`, tf-label `id == "eg-test-thing"`, tags carry Namespace/Stage |
+| `disabled_creates_nothing` | `plan` (`enabled = false`) | `enabled == false`, tf-label `id == ""` |
+
+Integration tests in [`tests/integration/`](tests/integration/) run against a real AWS
+account (`terraform test -test-directory=tests/integration`) and may incur costs.
 
 ## Learning Materials
 
