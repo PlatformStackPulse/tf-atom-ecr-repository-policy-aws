@@ -1,50 +1,33 @@
-# Unit Tests for tf-atom-ecr-repository-policy-aws
-#
-# These tests use a mock AWS provider — no real AWS calls are made, no
-# credentials required. They run under `terraform test -test-directory=tests/unit`.
-#
-# Run:         terraform test -test-directory=tests/unit
-# Run verbose: terraform test -test-directory=tests/unit -verbose
-#
-# NOTE: assertions target values that are KNOWN at plan time (tf-label id,
-# enabled flag, tag pass-throughs). Computed AWS ARNs/IDs are unknown under a
-# mock provider and must not be asserted on.
-
 mock_provider "aws" {}
 
-# Standard tf-label inputs supplied to every run. `name`/`stage`/`namespace`
-# drive the deterministic tf-label id ("eg-test-thing").
+# Standard tf-label inputs shared by every run block below.
 variables {
-  namespace = "eg"
-  stage     = "test"
-  name      = "thing"
+  namespace  = "eg"
+  stage      = "test"
+  name       = "thing"
+  repository = "example-repo"
+  policy     = "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"AllowPull\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::123456789012:root\"},\"Action\":[\"ecr:GetDownloadUrlForLayer\",\"ecr:BatchGetImage\"]}]}"
 }
 
-# ---------------------------------------------------------------------------
-# Test: module is enabled and produces the expected tf-label context
-# ---------------------------------------------------------------------------
 run "creates_when_enabled" {
   command = plan
 
   assert {
     condition     = output.enabled == true
-    error_message = "Module should report enabled == true when the enabled input defaults to true."
+    error_message = "Module should report enabled = true when enabled is left at its default."
   }
 
   assert {
-    condition     = module.this.id == "eg-test-thing"
-    error_message = "tf-label id should be the delimiter-joined 'eg-test-thing'."
+    condition     = length(aws_ecr_repository_policy.this) == 1
+    error_message = "Exactly one aws_ecr_repository_policy should be planned when enabled."
   }
 
   assert {
-    condition     = module.this.tags["Namespace"] == "eg" && module.this.tags["Stage"] == "test"
-    error_message = "tf-label tags should carry the Namespace and Stage inputs through."
+    condition     = aws_ecr_repository_policy.this[0].repository == "example-repo"
+    error_message = "repository should be passed through to the resource."
   }
 }
 
-# ---------------------------------------------------------------------------
-# Test: disabling the module short-circuits the tf-label context
-# ---------------------------------------------------------------------------
 run "disabled_creates_nothing" {
   command = plan
 
@@ -54,11 +37,16 @@ run "disabled_creates_nothing" {
 
   assert {
     condition     = output.enabled == false
-    error_message = "Module should report enabled == false when enabled = false."
+    error_message = "Module should report enabled = false when enabled = false is passed."
   }
 
   assert {
-    condition     = module.this.id == ""
-    error_message = "tf-label id should be empty when the module is disabled."
+    condition     = length(aws_ecr_repository_policy.this) == 0
+    error_message = "No aws_ecr_repository_policy should be planned when disabled."
+  }
+
+  assert {
+    condition     = output.id == null
+    error_message = "id output should be null when the module is disabled."
   }
 }
