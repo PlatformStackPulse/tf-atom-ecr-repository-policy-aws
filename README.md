@@ -83,7 +83,7 @@ See [TEMPLATE_GUIDE.md](TEMPLATE_GUIDE.md) for detailed instructions.
 
 ```hcl
 module "ecr_repository_policy" {
-  source = "git::https://github.com/PlatformStackPulse/tf-atom-ecr-repository-policy-aws.git?ref=v1.0.0"
+  source = "git::https://github.com/PlatformStackPulse/tf-atom-ecr-repository-policy-aws.git?ref=v1.1.0"
 
   # tf-label naming/tagging context (drives id + tags)
   namespace = "eg"
